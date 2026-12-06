@@ -1,0 +1,16 @@
+
+# Build output
+/target/
+/out/
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# IntelliJ
+.idea/
+*.iml
+
+# Generated reports
+report*.txt
