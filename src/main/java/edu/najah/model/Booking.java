@@ -30,28 +30,55 @@ public class Booking {
         this.room = room;
         this.dateRange = dateRange;
         this.totalPrice = totalPrice;
+        this.status = BookingStatus.PENDING;
+    }
+
+    public void setStatus(BookingStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("Booking status is required");
+        }
+        this.status = status;
+    }
+
+    public void confirm() {
+        if (this.status != BookingStatus.PENDING) {
+            throw new IllegalStateException("Only pending bookings can be confirmed");
+        }
         this.status = BookingStatus.CONFIRMED;
     }
 
-    public void cancel() {
-        if (this.status == BookingStatus.CANCELLED) {
-            throw new IllegalStateException("Booking is already cancelled");
+    public void checkIn() {
+        if (this.status != BookingStatus.CONFIRMED) {
+            throw new IllegalStateException("Only confirmed bookings can be checked in");
         }
-        if (this.status == BookingStatus.COMPLETED) {
-            throw new IllegalStateException("Cannot cancel a completed booking");
+        this.status = BookingStatus.CHECKED_IN;
+    }
+
+    public void checkOut() {
+        if (this.status != BookingStatus.CHECKED_IN) {
+            throw new IllegalStateException("Only checked-in bookings can be checked out");
+        }
+        this.status = BookingStatus.CHECKED_OUT;
+    }
+
+    public void cancel() {
+        if (this.status == BookingStatus.CANCELLED || this.status == BookingStatus.CHECKED_OUT) {
+            throw new IllegalStateException("Cannot cancel this booking");
         }
         this.status = BookingStatus.CANCELLED;
     }
 
-    public void complete() {
+    public void markNoShow() {
         if (this.status != BookingStatus.CONFIRMED) {
-            throw new IllegalStateException("Only confirmed bookings can be completed");
+            throw new IllegalStateException("Only confirmed bookings can be marked as no-show");
         }
-        this.status = BookingStatus.COMPLETED;
+        this.status = BookingStatus.NO_SHOW;
     }
 
     public boolean isActive() {
-        return this.status == BookingStatus.CONFIRMED;
+        return this.status == BookingStatus.PENDING
+                || this.status == BookingStatus.CONFIRMED
+                || this.status == BookingStatus.CHECKED_IN;
     }
 
     public String getId() {
