@@ -5,8 +5,7 @@ public class Room {
     private final int roomNumber;
     private RoomType type;
     private Money pricePerNight;
-    private boolean clean;
-    private boolean underMaintenance;
+    private RoomStatus status;
 
     public Room(int roomNumber, RoomType type, Money pricePerNight) {
         if (roomNumber <= 0) {
@@ -21,12 +20,11 @@ public class Room {
         this.roomNumber = roomNumber;
         this.type = type;
         this.pricePerNight = pricePerNight;
-        this.clean = true;
-        this.underMaintenance = false;
+        this.status = RoomStatus.AVAILABLE;
     }
 
     public boolean isAvailableForBooking() {
-        return clean && !underMaintenance;
+        return this.status == RoomStatus.AVAILABLE;
     }
 
     public int getRoomNumber() {
@@ -55,20 +53,15 @@ public class Room {
         this.pricePerNight = pricePerNight;
     }
 
-    public boolean isClean() {
-        return clean;
+    public RoomStatus getStatus() {
+        return status;
     }
 
-    public void setClean(boolean clean) {
-        this.clean = clean;
-    }
-
-    public boolean isUnderMaintenance() {
-        return underMaintenance;
-    }
-
-    public void setUnderMaintenance(boolean underMaintenance) {
-        this.underMaintenance = underMaintenance;
+    public void setStatus(RoomStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("Room status is required");
+        }
+        this.status = status;
     }
 
     @Override
@@ -86,6 +79,6 @@ public class Room {
 
     @Override
     public String toString() {
-        return "Room " + roomNumber + " (" + type + ") - " + pricePerNight;
+        return "Room " + roomNumber + " (" + type + ") - " + status + " - " + pricePerNight;
     }
 }
