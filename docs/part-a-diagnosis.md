@@ -6,7 +6,7 @@
 | 2 | HotelManager fields | Dependencies are created directly using new MySqlDatabase() and new EmailSender() | DIP Violation | Difficult to replace implementations and unit test |
 | 3 | bookRoom() | Uses instanceof MaintenanceRoom to determine room behavior | OCP Violation | New room types require modifying existing code |
 | 4 | bookRoom() | Uses switch(roomType) for pricing calculation | OCP Violation | Adding room types requires changing pricing logic |
-| 5 | Room.price / bookRoom() | Money is stored and calculated using double | Precision Problem | Produces inaccurate financial calculations |
+| 5 | Room.price / bookRoom() | Money is stored and calculated using double | Precision Problem | The system produced values such as 1300.0409999999997 and 208.79999999999998 during execution, leading to inaccurate financial calculations |
 | 6 | MaintenanceRoom | MaintenanceRoom extends Room but throws exceptions from getPrice() and setPrice() instead of behaving like a normal Room | LSP Violation | Code expecting a Room may fail when it receives a MaintenanceRoom object |
 | 7 | HousekeepingStaff / HotelService | HousekeepingStaff is forced to implement methods such as bookRoom(), cancelBooking() and sendPromotionalEmails() even though they are not part of housekeeping responsibilities | ISP Violation | The class contains empty methods and UnsupportedOperationExceptions, making the design harder to maintain |
 | 8 | bookings field / cancelBooking() / isBooked() | Booking information is stored as a comma-separated String instead of a Booking object | Primitive Obsession | The code relies on string parsing and array indexes, making it fragile and difficult to extend |
@@ -19,4 +19,6 @@
 | 15 | Room.setPrice() | Room prices can be changed freely without validation or business rules | Weak Encapsulation | Invalid or unexpected prices may be introduced into the system |
 | 16 | HotelService | The interface combines booking, housekeeping, reporting and marketing responsibilities in one contract | ISP Violation (Fat Interface) | Classes are forced to implement methods they do not need, resulting in empty methods and UnsupportedOperationExceptions |
 | 17 | MySqlDatabase.selectAll() | The internal TABLE list is returned directly instead of a protected copy | Encapsulation Violation | External classes can modify database contents without using database methods |
-| 18 | MySqlDatabase | Booking data is stored as plain Strings instead of Booking objects | Primitive Obsession / Weak Data Model | The system relies on manual string parsing, making the code fragile and difficult to extend |
+| 18 | isBooked() | Room availability is checked using only the room number without considering booking dates | Missing Domain Concept / Primitive Obsession | A room becomes unavailable forever after the first booking because booking periods are not tracked |
+| 19 | HousekeepingStaff | HousekeepingStaff depends directly on HotelManager instead of an abstraction | DIP Violation | Changing the manager implementation requires modifying housekeeping code |
+| 20 | MySqlDatabase.TABLE | Database state is stored in a static shared collection | Global State | Multiple instances share mutable data, making behavior harder to predict and test |
