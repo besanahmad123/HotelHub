@@ -5,9 +5,9 @@ public class Guest {
     private final String id;
     private String name;
     private Email email;
-    private boolean vip;
+    private MembershipLevel membershipLevel;
 
-    public Guest(String id, String name, Email email, boolean vip) {
+    public Guest(String id, String name, Email email, MembershipLevel membershipLevel) {
         if (id == null || id.trim().isEmpty()) {
             throw new IllegalArgumentException("Guest ID is required");
         }
@@ -17,10 +17,13 @@ public class Guest {
         if (email == null) {
             throw new IllegalArgumentException("Guest email is required");
         }
+        if (membershipLevel == null) {
+            throw new IllegalArgumentException("Membership level is required");
+        }
         this.id = id.trim();
         this.name = name.trim();
         this.email = email;
-        this.vip = vip;
+        this.membershipLevel = membershipLevel;
     }
 
     public String getId() {
@@ -49,12 +52,15 @@ public class Guest {
         this.email = email;
     }
 
-    public boolean isVip() {
-        return vip;
+    public MembershipLevel getMembershipLevel() {
+        return membershipLevel;
     }
 
-    public void setVip(boolean vip) {
-        this.vip = vip;
+    public void setMembershipLevel(MembershipLevel membershipLevel) {
+        if (membershipLevel == null) {
+            throw new IllegalArgumentException("Membership level is required");
+        }
+        this.membershipLevel = membershipLevel;
     }
 
     @Override
@@ -72,6 +78,6 @@ public class Guest {
 
     @Override
     public String toString() {
-        return id + " - " + name + " (" + email + ")";
+        return id + " - " + name + " (" + membershipLevel + ")";
     }
 }
