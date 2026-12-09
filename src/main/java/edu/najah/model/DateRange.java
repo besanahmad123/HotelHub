@@ -22,7 +22,7 @@ public final class DateRange {
         return (int) (checkOut.toEpochDay() - checkIn.toEpochDay());
     }
 
-    public boolean overlapsWith(DateRange other) {
+    public boolean overlaps(DateRange other) {
         if (other == null) {
             return false;
         }

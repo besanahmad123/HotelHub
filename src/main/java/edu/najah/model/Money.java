@@ -14,7 +14,7 @@ public final class Money {
         if (amount.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Amount cannot be negative");
         }
-        this.amount = amount;
+        this.amount = amount.setScale(2, RoundingMode.HALF_UP);
     }
 
     public Money add(Money other) {
@@ -67,11 +67,11 @@ public final class Money {
 
     @Override
     public int hashCode() {
-        return amount.doubleValue() == 0 ? 0 : Double.hashCode(amount.doubleValue());
+        return amount.hashCode();
     }
 
     @Override
     public String toString() {
-        return amount.setScale(2, RoundingMode.HALF_UP).toString();
+        return amount.toString();
     }
 }
