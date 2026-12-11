@@ -7,11 +7,15 @@ import edu.najah.model.Guest;
 import edu.najah.model.Money;
 import edu.najah.model.Room;
 import edu.najah.model.RoomStatus;
+import edu.najah.notification.BookingEvent;
+import edu.najah.notification.BookingEventType;
 import edu.najah.notification.BookingSubject;
 import edu.najah.pricing.ExtraType;
 import edu.najah.pricing.PricingService;
 import edu.najah.repository.BookingRepository;
 import edu.najah.repository.RoomRepository;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -23,22 +27,28 @@ public class BookingService {
     private final PricingService pricingService;
     private final HousekeepingService housekeepingService;
     private final BookingSubject bookingSubject;
+    private final Clock clock;
 
     public BookingService(
             RoomRepository roomRepository,
             BookingRepository bookingRepository,
             PricingService pricingService,
             HousekeepingService housekeepingService,
-            BookingSubject bookingSubject) {
+            BookingSubject bookingSubject,
+            Clock clock) {
         if (roomRepository == null || bookingRepository == null
                 || pricingService == null || housekeepingService == null) {
             throw new IllegalArgumentException("Repositories, pricing service, and housekeeping service are required");
+        }
+        if (clock == null) {
+            throw new IllegalArgumentException("Clock is required");
         }
         this.roomRepository = roomRepository;
         this.bookingRepository = bookingRepository;
         this.pricingService = pricingService;
         this.housekeepingService = housekeepingService;
         this.bookingSubject = bookingSubject;
+        this.clock = clock;
     }
 
     public Booking createBooking(
@@ -71,7 +81,7 @@ public class BookingService {
         Money totalPrice = pricingService.calculateTotalPrice(room, guest, dateRange, extras);
         Booking booking = new Booking(bookingId, guest, room, dateRange, totalPrice);
         bookingRepository.save(booking);
-        notifyObservers(booking, "Booking created (PENDING)");
+        notifyObservers(booking, BookingEventType.BOOKING_CREATED);
         return booking;
     }
 
@@ -79,7 +89,7 @@ public class BookingService {
         Booking booking = getBookingOrThrow(bookingId);
         booking.confirm();
         bookingRepository.save(booking);
-        notifyObservers(booking, "Booking confirmed");
+        notifyObservers(booking, BookingEventType.BOOKING_CONFIRMED);
     }
 
     public void checkIn(String bookingId) {
@@ -92,7 +102,7 @@ public class BookingService {
         room.setStatus(RoomStatus.OCCUPIED);
         roomRepository.save(room);
         bookingRepository.save(booking);
-        notifyObservers(booking, "Guest checked in");
+        notifyObservers(booking, BookingEventType.CHECKED_IN);
     }
 
     public void checkOut(String bookingId) {
@@ -103,7 +113,7 @@ public class BookingService {
         roomRepository.save(room);
         housekeepingService.markRoomDirty(room.getRoomNumber());
         bookingRepository.save(booking);
-        notifyObservers(booking, "Guest checked out; room marked dirty for housekeeping");
+        notifyObservers(booking, BookingEventType.CHECKED_OUT);
     }
 
     public void cancelBooking(String bookingId) {
@@ -117,7 +127,7 @@ public class BookingService {
             housekeepingService.markRoomDirty(room.getRoomNumber());
         }
         bookingRepository.save(booking);
-        notifyObservers(booking, "Booking cancelled");
+        notifyObservers(booking, BookingEventType.CANCELLED);
     }
 
     public boolean isRoomAvailableForRange(int roomNumber, DateRange dateRange) {
@@ -162,9 +172,9 @@ public class BookingService {
                 .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + bookingId));
     }
 
-    private void notifyObservers(Booking booking, String message) {
+    private void notifyObservers(Booking booking, BookingEventType type) {
         if (bookingSubject != null) {
-            bookingSubject.notifyObservers(booking, message);
+            bookingSubject.notifyObservers(new BookingEvent(booking, type, LocalDateTime.now(clock)));
         }
     }
 }

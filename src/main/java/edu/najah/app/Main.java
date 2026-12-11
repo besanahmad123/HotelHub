@@ -1,5 +1,8 @@
 package edu.najah.app;
 
+import edu.najah.audit.AuditLog;
+import edu.najah.infrastructure.ConsoleEmailSender;
+import edu.najah.infrastructure.ConsoleSmsSender;
 import edu.najah.model.Booking;
 import edu.najah.model.DateRange;
 import edu.najah.model.Email;
@@ -7,26 +10,27 @@ import edu.najah.model.Guest;
 import edu.najah.model.MembershipLevel;
 import edu.najah.model.Money;
 import edu.najah.model.Room;
-import edu.najah.model.RoomStatus;
 import edu.najah.model.RoomType;
+import edu.najah.notification.AuditLogObserver;
 import edu.najah.notification.BookingSubject;
+import edu.najah.notification.EmailNotification;
+import edu.najah.notification.SMSNotification;
 import edu.najah.pricing.ExtraType;
 import edu.najah.pricing.PricingService;
 import edu.najah.pricing.RamadanOfferPolicy;
 import edu.najah.pricing.StandardPricingPolicy;
 import edu.najah.repository.BookingRepository;
+import edu.najah.repository.InMemoryBookingRepository;
+import edu.najah.repository.InMemoryRoomRepository;
 import edu.najah.repository.RoomRepository;
 import edu.najah.service.BookingService;
 import edu.najah.service.HousekeepingService;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Scanner;
 
 public class Main {
@@ -34,10 +38,14 @@ public class Main {
     private static final Scanner scanner = new Scanner(System.in);
 
     public static void main(String[] args) {
-        RoomRepository roomRepository = new TempRoomRepository();
-        BookingRepository bookingRepository = new TempBookingRepository();
-        BookingSubject bookingSubject = (booking, message) ->
-                System.out.println("[Notification] " + booking.getId() + ": " + message);
+        RoomRepository roomRepository = new InMemoryRoomRepository();
+        BookingRepository bookingRepository = new InMemoryBookingRepository();
+
+        AuditLog auditLog = new AuditLog();
+        BookingSubject bookingSubject = new BookingSubject();
+        bookingSubject.attach(new EmailNotification(new ConsoleEmailSender()));
+        bookingSubject.attach(new SMSNotification(new ConsoleSmsSender()));
+        bookingSubject.attach(new AuditLogObserver(auditLog));
 
         PricingService pricingService = new PricingService(new StandardPricingPolicy());
         HousekeepingService housekeepingService = new HousekeepingService(roomRepository);
@@ -46,7 +54,8 @@ public class Main {
                 bookingRepository,
                 pricingService,
                 housekeepingService,
-                bookingSubject
+                bookingSubject,
+                Clock.systemDefaultZone()
         );
 
         seedInitialRooms(roomRepository);
@@ -296,65 +305,5 @@ public class Main {
             extras.add(ExtraType.LATE_CHECKOUT);
         }
         return extras;
-    }
-
-    private static class TempRoomRepository implements RoomRepository {
-        private final Map<Integer, Room> storage = new HashMap<>();
-
-        @Override
-        public void save(Room room) {
-            storage.put(room.getRoomNumber(), room);
-        }
-
-        @Override
-        public Optional<Room> findByRoomNumber(int roomNumber) {
-            return Optional.ofNullable(storage.get(roomNumber));
-        }
-
-        @Override
-        public List<Room> findAll() {
-            return new ArrayList<>(storage.values());
-        }
-
-        @Override
-        public List<Room> findByStatus(RoomStatus status) {
-            List<Room> result = new ArrayList<>();
-            for (Room room : storage.values()) {
-                if (room.getStatus() == status) {
-                    result.add(room);
-                }
-            }
-            return result;
-        }
-    }
-
-    private static class TempBookingRepository implements BookingRepository {
-        private final Map<String, Booking> storage = new LinkedHashMap<>();
-
-        @Override
-        public void save(Booking booking) {
-            storage.put(booking.getId(), booking);
-        }
-
-        @Override
-        public Optional<Booking> findById(String id) {
-            return Optional.ofNullable(storage.get(id));
-        }
-
-        @Override
-        public List<Booking> findAll() {
-            return new ArrayList<>(storage.values());
-        }
-
-        @Override
-        public List<Booking> findByRoomNumber(int roomNumber) {
-            List<Booking> result = new ArrayList<>();
-            for (Booking booking : storage.values()) {
-                if (booking.getRoom().getRoomNumber() == roomNumber) {
-                    result.add(booking);
-                }
-            }
-            return result;
-        }
     }
 }

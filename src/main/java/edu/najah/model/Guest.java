@@ -1,11 +1,14 @@
 package edu.najah.model;
 
+import java.util.Optional;
+
 public class Guest {
 
     private final String id;
     private String name;
     private Email email;
     private MembershipLevel membershipLevel;
+    private String phoneNumber; // optional
 
     public Guest(String id, String name, Email email, MembershipLevel membershipLevel) {
         if (id == null || id.trim().isEmpty()) {
@@ -24,6 +27,11 @@ public class Guest {
         this.name = name.trim();
         this.email = email;
         this.membershipLevel = membershipLevel;
+    }
+
+    public Guest(String id, String name, Email email, MembershipLevel membershipLevel, String phoneNumber) {
+        this(id, name, email, membershipLevel);
+        this.phoneNumber = normalizePhone(phoneNumber);
     }
 
     public String getId() {
@@ -61,6 +69,18 @@ public class Guest {
             throw new IllegalArgumentException("Membership level is required");
         }
         this.membershipLevel = membershipLevel;
+    }
+
+    public Optional<String> getPhoneNumber() {
+        return Optional.ofNullable(phoneNumber);
+    }
+
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = normalizePhone(phoneNumber);
+    }
+
+    private static String normalizePhone(String phone) {
+        return (phone == null || phone.trim().isEmpty()) ? null : phone.trim();
     }
 
     @Override
