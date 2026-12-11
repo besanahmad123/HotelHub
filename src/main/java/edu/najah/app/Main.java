@@ -111,9 +111,9 @@ public class Main {
         RoomType standard = types[0];
         RoomType secondType = types.length > 1 ? types[1] : types[0];
 
-        roomRepository.save(new Room(101, standard, new Money(new BigDecimal("100"))));
-        roomRepository.save(new Room(102, secondType, new Money(new BigDecimal("150"))));
-        roomRepository.save(new Room(201, RoomType.SUITE, new Money(new BigDecimal("250"))));
+        roomRepository.save(new Room(101, standard, new Money(new BigDecimal("50"))));
+        roomRepository.save(new Room(102, secondType, new Money(new BigDecimal("80"))));
+        roomRepository.save(new Room(201, RoomType.SUITE, new Money(new BigDecimal("150"))));
     }
 
     private static void printRoleMenu(String currentPolicy) {
@@ -382,7 +382,7 @@ public class Main {
 
         Guest guest = new Guest(guestId, guestName, email, level);
 
-        int roomNumber = readInt("Enter Room Number (101, 102, 201): ");
+        int roomNumber = readInt("Enter Room Number: ");
         DateRange dateRange = readDateRange();
         List<ExtraType> extras = readExtras();
 
