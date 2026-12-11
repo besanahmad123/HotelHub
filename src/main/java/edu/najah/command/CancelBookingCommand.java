@@ -50,12 +50,14 @@ public class CancelBookingCommand implements BookingCommand {
         }
 
         if (previousStatus != null) {
-            booking.setStatus(previousStatus);
             if (previousStatus == BookingStatus.CHECKED_IN) {
                 if (!room.isAvailableForBooking()) {
                     throw new IllegalStateException("Room " + room.getRoomNumber() + " is not ready to restore check-in");
                 }
+                booking.setStatus(previousStatus);
                 room.setStatus(RoomStatus.OCCUPIED);
+            } else {
+                booking.setStatus(previousStatus);
             }
         }
     }

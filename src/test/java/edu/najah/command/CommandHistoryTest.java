@@ -189,4 +189,24 @@ class CommandHistoryTest {
         assertThrows(IllegalStateException.class, () -> history.undo());
         assertTrue(history.canUndo());
     }
+    @Test
+    void testUndoCancelCheckedInBookingPreventsPartialStateChange() {
+        bookingService.createBooking("B11", guest, 101, range, Collections.emptyList());
+        bookingService.confirmBooking("B11");
+        bookingService.checkIn("B11");
+
+        BookingCommand cancelCmd = new CancelBookingCommand(bookingService, "B11", false);
+        history.executeCommand(cancelCmd);
+
+        // Room becomes DIRTY upon cancelling a CHECKED_IN booking, so restoring CHECKED_IN should fail cleanly
+        assertThrows(IllegalStateException.class, () -> history.undo());
+        assertEquals(BookingStatus.CANCELLED, bookingService.getBooking("B11").orElseThrow().getStatus());
+        assertTrue(history.canUndo());
+
+        // Once room is cleaned and AVAILABLE, undo succeeds and restores both booking and room status
+        housekeepingService.cleanRoom(101);
+        history.undo();
+        assertEquals(BookingStatus.CHECKED_IN, bookingService.getBooking("B11").orElseThrow().getStatus());
+        assertEquals(RoomStatus.OCCUPIED, roomRepository.findByRoomNumber(101).orElseThrow().getStatus());
+    }
 }
