@@ -1,5 +1,7 @@
 package edu.najah.state;
 
+import edu.najah.exception.InvalidStateTransitionException;
+
 import edu.najah.model.Booking;
 import edu.najah.model.BookingStatus;
 
@@ -7,12 +9,12 @@ public class CheckedInState implements BookingState {
 
     @Override
     public void confirm(Booking booking) {
-        throw new IllegalStateException("Only pending bookings can be confirmed");
+        throw new InvalidStateTransitionException("Only pending bookings can be confirmed");
     }
 
     @Override
     public void checkIn(Booking booking) {
-        throw new IllegalStateException("Only confirmed bookings can be checked in");
+        throw new InvalidStateTransitionException("Only confirmed bookings can be checked in");
     }
 
     @Override
@@ -27,7 +29,7 @@ public class CheckedInState implements BookingState {
 
     @Override
     public void markNoShow(Booking booking) {
-        throw new IllegalStateException("Only confirmed bookings can be marked as no-show");
+        throw new InvalidStateTransitionException("Only confirmed bookings can be marked as no-show");
     }
 
     @Override

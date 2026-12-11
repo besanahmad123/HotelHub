@@ -1,10 +1,11 @@
 package edu.najah.model;
 
-import static org.junit.jupiter.api.Assertions.*;
+import edu.najah.exception.InvalidStateTransitionException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class BookingTest {
 
@@ -46,7 +47,7 @@ public class BookingTest {
     @Test
     public void testCheckInBeforeConfirmThrowsException() {
         Booking booking = new Booking("B1", guest, room, dates, price);
-        assertThrows(IllegalStateException.class, () -> {
+        assertThrows(InvalidStateTransitionException.class, () -> {
             booking.checkIn();
         });
     }
@@ -68,7 +69,7 @@ public class BookingTest {
         booking.checkIn();
         booking.checkOut();
 
-        assertThrows(IllegalStateException.class, () -> {
+        assertThrows(InvalidStateTransitionException.class, () -> {
             booking.cancel();
         });
     }

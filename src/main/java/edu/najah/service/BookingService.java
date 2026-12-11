@@ -1,5 +1,6 @@
 package edu.najah.service;
 
+import edu.najah.exception.RoomNotAvailableException;
 import edu.najah.model.Booking;
 import edu.najah.builder.BookingBuilder;
 import edu.najah.model.BookingStatus;
@@ -71,11 +72,11 @@ public class BookingService {
                 .orElseThrow(() -> new IllegalArgumentException("Room not found: " + roomNumber));
 
         if (room.getStatus() == RoomStatus.MAINTENANCE) {
-            throw new IllegalStateException("Room " + roomNumber + " is currently under maintenance");
+            throw new RoomNotAvailableException("Room " + roomNumber + " is currently under maintenance");
         }
 
         if (!isRoomAvailableForRange(roomNumber, dateRange)) {
-            throw new IllegalStateException("Room " + roomNumber + " is not available for " + dateRange);
+            throw new RoomNotAvailableException("Room " + roomNumber + " is not available for " + dateRange);
         }
 
         Booking booking = new BookingBuilder()
@@ -102,7 +103,7 @@ public class BookingService {
         Booking booking = getBookingOrThrow(bookingId);
         Room room = booking.getRoom();
         if (!room.isAvailableForBooking()) {
-            throw new IllegalStateException("Room " + room.getRoomNumber() + " is not ready for check-in (status: " + room.getStatus() + ")");
+            throw new RoomNotAvailableException("Room " + room.getRoomNumber() + " is not ready for check-in (status: " + room.getStatus() + ")");
         }
         booking.checkIn();
         room.setStatus(RoomStatus.OCCUPIED);
