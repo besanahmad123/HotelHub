@@ -1,10 +1,10 @@
 package edu.najah.service;
 
 import edu.najah.model.Booking;
+import edu.najah.builder.BookingBuilder;
 import edu.najah.model.BookingStatus;
 import edu.najah.model.DateRange;
 import edu.najah.model.Guest;
-import edu.najah.model.Money;
 import edu.najah.model.Room;
 import edu.najah.model.RoomStatus;
 import edu.najah.notification.BookingEvent;
@@ -78,8 +78,14 @@ public class BookingService {
             throw new IllegalStateException("Room " + roomNumber + " is not available for " + dateRange);
         }
 
-        Money totalPrice = pricingService.calculateTotalPrice(room, guest, dateRange, extras);
-        Booking booking = new Booking(bookingId, guest, room, dateRange, totalPrice);
+        Booking booking = new BookingBuilder()
+                .id(bookingId)
+                .guest(guest)
+                .room(room)
+                .dateRange(dateRange)
+                .extras(extras)
+                .pricingService(pricingService)
+                .build();
         bookingRepository.save(booking);
         notifyObservers(booking, BookingEventType.BOOKING_CREATED);
         return booking;
