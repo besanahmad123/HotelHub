@@ -37,6 +37,10 @@ public class CheckOutCommand implements BookingCommand {
         }
 
         Room room = booking.getRoom();
+        if (room.getStatus() != RoomStatus.DIRTY) {
+            throw new IllegalStateException("Cannot undo check-out: room " + room.getRoomNumber() + " is no longer dirty");
+        }
+
         housekeepingService.cleanRoom(room.getRoomNumber());
         booking.setStatus(BookingStatus.CHECKED_IN);
         room.setStatus(RoomStatus.OCCUPIED);

@@ -161,4 +161,32 @@ class CommandHistoryTest {
         assertTrue(auditLog.getEntries().get(2).startsWith("REDO:"));
         assertFalse(history.canRedo());
     }
+    @Test
+    void testRedoCreateBookingFailsIfRoomBookedByAnotherGuest() {
+        BookingCommand cmd1 = new CreateBookingCommand(
+                bookingService, "B7", guest, 101, range, Collections.emptyList());
+
+        history.executeCommand(cmd1);
+        history.undo();
+
+        // Another guest books room 101 for the same dates
+        bookingService.createBooking("B8", guest, 101, range, Collections.emptyList());
+
+        assertThrows(IllegalStateException.class, () -> history.redo());
+        assertTrue(history.canRedo());
+    }
+
+    @Test
+    void testUndoCancelFailsIfRoomBookedByAnotherGuest() {
+        bookingService.createBooking("B9", guest, 101, range, Collections.emptyList());
+
+        BookingCommand cancelCmd = new CancelBookingCommand(bookingService, "B9", false);
+        history.executeCommand(cancelCmd);
+
+        // Another guest books room 101 for the same dates
+        bookingService.createBooking("B10", guest, 101, range, Collections.emptyList());
+
+        assertThrows(IllegalStateException.class, () -> history.undo());
+        assertTrue(history.canUndo());
+    }
 }

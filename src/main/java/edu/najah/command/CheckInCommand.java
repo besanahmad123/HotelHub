@@ -2,8 +2,9 @@ package edu.najah.command;
 
 import edu.najah.model.Booking;
 import edu.najah.model.BookingStatus;
-import edu.najah.service.BookingService;
+import edu.najah.model.Room;
 import edu.najah.model.RoomStatus;
+import edu.najah.service.BookingService;
 
 public class CheckInCommand implements BookingCommand {
 
@@ -29,8 +30,13 @@ public class CheckInCommand implements BookingCommand {
             throw new IllegalStateException("Cannot undo check-in for booking: " + bookingId);
         }
 
+        Room room = booking.getRoom();
+        if (room.getStatus() != RoomStatus.OCCUPIED) {
+            throw new IllegalStateException("Cannot undo check-in: room " + room.getRoomNumber() + " is not occupied");
+        }
+
         booking.setStatus(BookingStatus.CONFIRMED);
-        booking.getRoom().setStatus(RoomStatus.AVAILABLE);
+        room.setStatus(RoomStatus.AVAILABLE);
     }
 
     @Override

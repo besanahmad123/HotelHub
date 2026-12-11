@@ -4,6 +4,8 @@ import edu.najah.model.Booking;
 import edu.najah.model.BookingStatus;
 import edu.najah.model.DateRange;
 import edu.najah.model.Guest;
+import edu.najah.model.Room;
+import edu.najah.model.RoomStatus;
 import edu.najah.pricing.ExtraType;
 import edu.najah.service.BookingService;
 import java.util.List;
@@ -37,7 +39,15 @@ public class CreateBookingCommand implements BookingCommand {
     public void execute() {
         Optional<Booking> existing = bookingService.getBooking(bookingId);
         if (existing.isPresent() && existing.get().getStatus() == BookingStatus.CANCELLED) {
-            existing.get().setStatus(BookingStatus.PENDING);
+            Booking booking = existing.get();
+            Room room = booking.getRoom();
+            if (room.getStatus() == RoomStatus.MAINTENANCE) {
+                throw new IllegalStateException("Room " + roomNumber + " is currently under maintenance");
+            }
+            if (!bookingService.isRoomAvailableForRange(roomNumber, dateRange)) {
+                throw new IllegalStateException("Room " + roomNumber + " is not available for " + dateRange);
+            }
+            booking.setStatus(BookingStatus.PENDING);
             return;
         }
         bookingService.createBooking(bookingId, guest, roomNumber, dateRange, extras);

@@ -2,6 +2,8 @@ package edu.najah.command;
 
 import edu.najah.model.Booking;
 import edu.najah.model.BookingStatus;
+import edu.najah.model.Room;
+import edu.najah.model.RoomStatus;
 import edu.najah.service.BookingService;
 
 public class CancelBookingCommand implements BookingCommand {
@@ -34,8 +36,27 @@ public class CancelBookingCommand implements BookingCommand {
         Booking booking = bookingService.getBooking(bookingId)
                 .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + bookingId));
 
+        if (booking.getStatus() != BookingStatus.CANCELLED) {
+            throw new IllegalStateException("Booking is not cancelled: " + bookingId);
+        }
+
+        Room room = booking.getRoom();
+        if (room.getStatus() == RoomStatus.MAINTENANCE) {
+            throw new IllegalStateException("Cannot undo cancellation: room " + room.getRoomNumber() + " is under maintenance");
+        }
+
+        if (!bookingService.isRoomAvailableForRange(room.getRoomNumber(), booking.getDateRange())) {
+            throw new IllegalStateException("Cannot undo cancellation: room " + room.getRoomNumber() + " is no longer available for " + booking.getDateRange());
+        }
+
         if (previousStatus != null) {
             booking.setStatus(previousStatus);
+            if (previousStatus == BookingStatus.CHECKED_IN) {
+                if (!room.isAvailableForBooking()) {
+                    throw new IllegalStateException("Room " + room.getRoomNumber() + " is not ready to restore check-in");
+                }
+                room.setStatus(RoomStatus.OCCUPIED);
+            }
         }
     }
 
