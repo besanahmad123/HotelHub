@@ -1,0 +1,170 @@
+package edu.najah.service;
+
+import edu.najah.model.Booking;
+import edu.najah.model.BookingStatus;
+import edu.najah.model.DateRange;
+import edu.najah.model.Guest;
+import edu.najah.model.Money;
+import edu.najah.model.Room;
+import edu.najah.model.RoomStatus;
+import edu.najah.notification.BookingSubject;
+import edu.najah.pricing.ExtraType;
+import edu.najah.pricing.PricingService;
+import edu.najah.repository.BookingRepository;
+import edu.najah.repository.RoomRepository;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+public class BookingService {
+
+    private final RoomRepository roomRepository;
+    private final BookingRepository bookingRepository;
+    private final PricingService pricingService;
+    private final HousekeepingService housekeepingService;
+    private final BookingSubject bookingSubject;
+
+    public BookingService(
+            RoomRepository roomRepository,
+            BookingRepository bookingRepository,
+            PricingService pricingService,
+            HousekeepingService housekeepingService,
+            BookingSubject bookingSubject) {
+        if (roomRepository == null || bookingRepository == null
+                || pricingService == null || housekeepingService == null) {
+            throw new IllegalArgumentException("Repositories, pricing service, and housekeeping service are required");
+        }
+        this.roomRepository = roomRepository;
+        this.bookingRepository = bookingRepository;
+        this.pricingService = pricingService;
+        this.housekeepingService = housekeepingService;
+        this.bookingSubject = bookingSubject;
+    }
+
+    public Booking createBooking(
+            String bookingId,
+            Guest guest,
+            int roomNumber,
+            DateRange dateRange,
+            List<ExtraType> extras) {
+        if (bookingId == null || bookingId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Booking ID is required");
+        }
+        if (guest == null || dateRange == null) {
+            throw new IllegalArgumentException("Guest and date range are required");
+        }
+        if (bookingRepository.findById(bookingId.trim()).isPresent()) {
+            throw new IllegalArgumentException("Booking ID already exists: " + bookingId);
+        }
+
+        Room room = roomRepository.findByRoomNumber(roomNumber)
+                .orElseThrow(() -> new IllegalArgumentException("Room not found: " + roomNumber));
+
+        if (room.getStatus() == RoomStatus.MAINTENANCE) {
+            throw new IllegalStateException("Room " + roomNumber + " is currently under maintenance");
+        }
+
+        if (!isRoomAvailableForRange(roomNumber, dateRange)) {
+            throw new IllegalStateException("Room " + roomNumber + " is not available for " + dateRange);
+        }
+
+        Money totalPrice = pricingService.calculateTotalPrice(room, guest, dateRange, extras);
+        Booking booking = new Booking(bookingId, guest, room, dateRange, totalPrice);
+        bookingRepository.save(booking);
+        notifyObservers(booking, "Booking created (PENDING)");
+        return booking;
+    }
+
+    public void confirmBooking(String bookingId) {
+        Booking booking = getBookingOrThrow(bookingId);
+        booking.confirm();
+        bookingRepository.save(booking);
+        notifyObservers(booking, "Booking confirmed");
+    }
+
+    public void checkIn(String bookingId) {
+        Booking booking = getBookingOrThrow(bookingId);
+        Room room = booking.getRoom();
+        if (!room.isAvailableForBooking()) {
+            throw new IllegalStateException("Room " + room.getRoomNumber() + " is not ready for check-in (status: " + room.getStatus() + ")");
+        }
+        booking.checkIn();
+        room.setStatus(RoomStatus.OCCUPIED);
+        roomRepository.save(room);
+        bookingRepository.save(booking);
+        notifyObservers(booking, "Guest checked in");
+    }
+
+    public void checkOut(String bookingId) {
+        Booking booking = getBookingOrThrow(bookingId);
+        Room room = booking.getRoom();
+        booking.checkOut();
+        room.setStatus(RoomStatus.AVAILABLE);
+        roomRepository.save(room);
+        housekeepingService.markRoomDirty(room.getRoomNumber());
+        bookingRepository.save(booking);
+        notifyObservers(booking, "Guest checked out; room marked dirty for housekeeping");
+    }
+
+    public void cancelBooking(String bookingId) {
+        Booking booking = getBookingOrThrow(bookingId);
+        BookingStatus previousStatus = booking.getStatus();
+        booking.cancel();
+        if (previousStatus == BookingStatus.CHECKED_IN) {
+            Room room = booking.getRoom();
+            room.setStatus(RoomStatus.AVAILABLE);
+            roomRepository.save(room);
+            housekeepingService.markRoomDirty(room.getRoomNumber());
+        }
+        bookingRepository.save(booking);
+        notifyObservers(booking, "Booking cancelled");
+    }
+
+    public boolean isRoomAvailableForRange(int roomNumber, DateRange dateRange) {
+        List<Booking> existingBookings = bookingRepository.findByRoomNumber(roomNumber);
+        for (Booking existing : existingBookings) {
+            if (existing.isActive() && existing.getDateRange().overlaps(dateRange)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public List<Room> getAvailableRooms(DateRange dateRange) {
+        if (dateRange == null) {
+            throw new IllegalArgumentException("Date range is required");
+        }
+        List<Room> available = new ArrayList<>();
+        for (Room room : roomRepository.findAll()) {
+            if (room.getStatus() != RoomStatus.MAINTENANCE && isRoomAvailableForRange(room.getRoomNumber(), dateRange)) {
+                available.add(room);
+            }
+        }
+        return available;
+    }
+
+    public Optional<Booking> getBooking(String bookingId) {
+        if (bookingId == null || bookingId.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        return bookingRepository.findById(bookingId.trim());
+    }
+
+    public List<Booking> getAllBookings() {
+        return bookingRepository.findAll();
+    }
+
+    private Booking getBookingOrThrow(String bookingId) {
+        if (bookingId == null || bookingId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Booking ID is required");
+        }
+        return bookingRepository.findById(bookingId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Booking not found: " + bookingId));
+    }
+
+    private void notifyObservers(Booking booking, String message) {
+        if (bookingSubject != null) {
+            bookingSubject.notifyObservers(booking, message);
+        }
+    }
+}
