@@ -1,5 +1,6 @@
 package edu.najah.command;
 
+import edu.najah.exception.RoomNotAvailableException;
 import edu.najah.model.Booking;
 import edu.najah.model.BookingStatus;
 import edu.najah.model.DateRange;
@@ -42,10 +43,10 @@ public class CreateBookingCommand implements BookingCommand {
             Booking booking = existing.get();
             Room room = booking.getRoom();
             if (room.getStatus() == RoomStatus.MAINTENANCE) {
-                throw new IllegalStateException("Room " + roomNumber + " is currently under maintenance");
+                throw new RoomNotAvailableException("Room " + roomNumber + " is currently under maintenance");
             }
             if (!bookingService.isRoomAvailableForRange(roomNumber, dateRange)) {
-                throw new IllegalStateException("Room " + roomNumber + " is not available for " + dateRange);
+                throw new RoomNotAvailableException("Room " + roomNumber + " is not available for " + dateRange);
             }
             booking.setStatus(BookingStatus.PENDING);
             return;
