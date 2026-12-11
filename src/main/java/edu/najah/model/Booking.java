@@ -1,5 +1,13 @@
 package edu.najah.model;
 
+import edu.najah.state.BookingState;
+import edu.najah.state.CancelledState;
+import edu.najah.state.CheckedInState;
+import edu.najah.state.CheckedOutState;
+import edu.najah.state.ConfirmedState;
+import edu.najah.state.NoShowState;
+import edu.najah.state.PendingState;
+
 public class Booking {
 
     private final String id;
@@ -7,7 +15,7 @@ public class Booking {
     private final Room room;
     private final DateRange dateRange;
     private final Money totalPrice;
-    private BookingStatus status;
+    private BookingState state;
 
     public Booking(String id, Guest guest, Room room, DateRange dateRange, Money totalPrice) {
         if (id == null || id.trim().isEmpty()) {
@@ -30,55 +38,59 @@ public class Booking {
         this.room = room;
         this.dateRange = dateRange;
         this.totalPrice = totalPrice;
-        this.status = BookingStatus.PENDING;
+        this.state = new PendingState();
+    }
+
+    public void setState(BookingState state) {
+        if (state == null) {
+            throw new IllegalArgumentException("Booking state is required");
+        }
+        this.state = state;
+    }
+
+    public BookingState getState() {
+        return state;
     }
 
     public void setStatus(BookingStatus status) {
         if (status == null) {
             throw new IllegalArgumentException("Booking status is required");
         }
-        this.status = status;
+        switch (status) {
+            case PENDING -> this.state = new PendingState();
+            case CONFIRMED -> this.state = new ConfirmedState();
+            case CHECKED_IN -> this.state = new CheckedInState();
+            case CHECKED_OUT -> this.state = new CheckedOutState();
+            case CANCELLED -> this.state = new CancelledState();
+            case NO_SHOW -> this.state = new NoShowState();
+        }
     }
 
     public void confirm() {
-        if (this.status != BookingStatus.PENDING) {
-            throw new IllegalStateException("Only pending bookings can be confirmed");
-        }
-        this.status = BookingStatus.CONFIRMED;
+        this.state.confirm(this);
     }
 
     public void checkIn() {
-        if (this.status != BookingStatus.CONFIRMED) {
-            throw new IllegalStateException("Only confirmed bookings can be checked in");
-        }
-        this.status = BookingStatus.CHECKED_IN;
+        this.state.checkIn(this);
     }
 
     public void checkOut() {
-        if (this.status != BookingStatus.CHECKED_IN) {
-            throw new IllegalStateException("Only checked-in bookings can be checked out");
-        }
-        this.status = BookingStatus.CHECKED_OUT;
+        this.state.checkOut(this);
     }
 
     public void cancel() {
-        if (this.status == BookingStatus.CANCELLED || this.status == BookingStatus.CHECKED_OUT) {
-            throw new IllegalStateException("Cannot cancel this booking");
-        }
-        this.status = BookingStatus.CANCELLED;
+        this.state.cancel(this);
     }
 
     public void markNoShow() {
-        if (this.status != BookingStatus.CONFIRMED) {
-            throw new IllegalStateException("Only confirmed bookings can be marked as no-show");
-        }
-        this.status = BookingStatus.NO_SHOW;
+        this.state.markNoShow(this);
     }
 
     public boolean isActive() {
-        return this.status == BookingStatus.PENDING
-                || this.status == BookingStatus.CONFIRMED
-                || this.status == BookingStatus.CHECKED_IN;
+        BookingStatus current = getStatus();
+        return current == BookingStatus.PENDING
+                || current == BookingStatus.CONFIRMED
+                || current == BookingStatus.CHECKED_IN;
     }
 
     public String getId() {
@@ -102,7 +114,7 @@ public class Booking {
     }
 
     public BookingStatus getStatus() {
-        return status;
+        return state.getStatus();
     }
 
     @Override
@@ -120,6 +132,6 @@ public class Booking {
 
     @Override
     public String toString() {
-        return "Booking " + id + ": " + guest.getName() + " -> Room " + room.getRoomNumber() + " (" + dateRange + ") - " + status;
+        return "Booking " + id + ": " + guest.getName() + " -> Room " + room.getRoomNumber() + " (" + dateRange + ") - " + getStatus();
     }
 }
