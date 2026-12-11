@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
 import com.thirdparty.PayFastClient;
+
 import edu.najah.model.Money;
 
 public class PayFastAdapterTest {
@@ -33,6 +34,7 @@ public class PayFastAdapterTest {
 
     @Test
     public void testSuccessfulPayment() {
+
         FakePayFastClient client = new FakePayFastClient();
 
         PayFastAdapter adapter = new PayFastAdapter(client, "test-key");
@@ -49,6 +51,7 @@ public class PayFastAdapterTest {
 
     @Test
     public void testPaymentExceedsProviderLimit() {
+
         FakePayFastClient client = new FakePayFastClient();
         client.paymentResult = 451;
 
@@ -66,12 +69,13 @@ public class PayFastAdapterTest {
 
     @Test
     public void testSuccessfulRefund() {
+
         FakePayFastClient client = new FakePayFastClient();
 
         PayFastAdapter adapter = new PayFastAdapter(client, "test-key");
 
         PaymentResult result = adapter.refund(
-                null,
+                "TXN-12345",
                 new Money(new BigDecimal("15.00"))
         );
 

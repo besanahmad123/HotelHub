@@ -4,6 +4,8 @@ package edu.najah.payment;
 import com.thirdparty.PayFastClient;
 import edu.najah.model.Money;
 
+import java.math.RoundingMode;
+
 public class PayFastAdapter implements PaymentGateway {
 
     private final PayFastClient client;
@@ -33,6 +35,7 @@ public class PayFastAdapter implements PaymentGateway {
         }
 
         long cents = amount.getAmount()
+                .setScale(2, RoundingMode.HALF_UP)
                 .movePointRight(2)
                 .longValueExact();
 
@@ -56,11 +59,16 @@ public class PayFastAdapter implements PaymentGateway {
     @Override
     public PaymentResult refund(String transactionId, Money amount) {
 
+        if (transactionId == null || transactionId.trim().isEmpty()) {
+            return new PaymentResult(false, null, "Transaction ID is required");
+        }
+
         if (amount == null || amount.getAmount().signum() <= 0) {
             return new PaymentResult(false, null, "Invalid refund amount");
         }
 
         long cents = amount.getAmount()
+                .setScale(2, RoundingMode.HALF_UP)
                 .movePointRight(2)
                 .longValueExact();
 
