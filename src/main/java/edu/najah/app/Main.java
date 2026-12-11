@@ -1,10 +1,16 @@
 package edu.najah.app;
 
 import edu.najah.audit.AuditLog;
+import edu.najah.command.CancelBookingCommand;
+import edu.najah.command.CheckInCommand;
+import edu.najah.command.CheckOutCommand;
+import edu.najah.command.CommandHistory;
+import edu.najah.command.CreateBookingCommand;
 import edu.najah.factory.RoomCreator;
 import edu.najah.infrastructure.ConsoleEmailSender;
 import edu.najah.infrastructure.ConsoleSmsSender;
 import edu.najah.model.Booking;
+import edu.najah.model.BookingStatus;
 import edu.najah.model.DateRange;
 import edu.najah.model.Email;
 import edu.najah.model.Guest;
@@ -32,19 +38,24 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Scanner;
+import java.util.Set;
 
 public class Main {
 
     private static final Scanner scanner = new Scanner(System.in);
     private static final String DEFAULT_ROOMS_FILE = "rooms.txt";
+    private static int acceptanceRunCounter = 0;
 
     public static void main(String[] args) {
         RoomRepository roomRepository = new InMemoryRoomRepository();
         BookingRepository bookingRepository = new InMemoryBookingRepository();
 
         AuditLog auditLog = new AuditLog();
+        CommandHistory commandHistory = new CommandHistory(auditLog);
+
         BookingSubject bookingSubject = new BookingSubject();
         bookingSubject.attach(new EmailNotification(new ConsoleEmailSender()));
         bookingSubject.attach(new SMSNotification(new ConsoleSmsSender()));
@@ -70,11 +81,11 @@ public class Main {
 
             try {
                 switch (choice) {
-                    case "1" -> guestMenu(roomRepository, bookingService);
-                    case "2" -> receptionistMenu(roomRepository, bookingService, housekeepingService);
+                    case "1" -> guestMenu(roomRepository, bookingService, housekeepingService, commandHistory);
+                    case "2" -> receptionistMenu(roomRepository, bookingService, housekeepingService, commandHistory);
                     case "3" -> managerMenu(roomRepository, bookingService, pricingService);
-                    case "4" -> runAcceptanceScenarios(bookingService);
-                    case "5" -> classicMenu(roomRepository, bookingService, housekeepingService, pricingService);
+                    case "4" -> runAcceptanceScenarios(bookingService, housekeepingService, auditLog);
+                    case "5" -> classicMenu(roomRepository, bookingService, housekeepingService, pricingService, commandHistory);
                     case "0" -> {
                         running = false;
                         System.out.println("Exiting HotelHub System. Goodbye!");
@@ -92,10 +103,8 @@ public class Main {
         try {
             List<Room> loadedRooms = RoomCreator.loadRooms(filePath);
             if (!loadedRooms.isEmpty()) {
-                for (Room room : loadedRooms) {
-                    roomRepository.save(room);
-                }
-                System.out.println("Loaded " + loadedRooms.size() + " rooms from " + filePath + ".");
+                int added = saveNonDuplicateRooms(roomRepository, loadedRooms);
+                System.out.println("Loaded " + added + " rooms from " + filePath + ".");
                 return;
             }
         } catch (FileNotFoundException e) {
@@ -104,6 +113,22 @@ public class Main {
             System.out.println("Failed to load rooms from file: " + e.getMessage() + ". Seeding default rooms...");
         }
         seedInitialRooms(roomRepository);
+    }
+
+    private static int saveNonDuplicateRooms(RoomRepository roomRepository, List<Room> roomsToLoad) {
+        Set<Integer> existingRoomNumbers = new HashSet<>();
+        for (Room existing : roomRepository.findAll()) {
+            existingRoomNumbers.add(existing.getRoomNumber());
+        }
+
+        int added = 0;
+        for (Room room : roomsToLoad) {
+            if (existingRoomNumbers.add(room.getRoomNumber())) {
+                roomRepository.save(room);
+                added++;
+            }
+        }
+        return added;
     }
 
     private static void seedInitialRooms(RoomRepository roomRepository) {
@@ -130,7 +155,12 @@ public class Main {
         System.out.print("Enter your choice: ");
     }
 
-    private static void guestMenu(RoomRepository roomRepository, BookingService bookingService) {
+    private static void guestMenu(
+            RoomRepository roomRepository,
+            BookingService bookingService,
+            HousekeepingService housekeepingService,
+            CommandHistory commandHistory
+    ) {
         boolean back = false;
         while (!back) {
             System.out.println("\n--- Guest Menu ---");
@@ -147,9 +177,9 @@ public class Main {
                 switch (choice) {
                     case "1" -> viewAllRooms(roomRepository);
                     case "2" -> checkAvailableRooms(bookingService);
-                    case "3" -> createBookingFlow(bookingService);
-                    case "4" -> manageBookingStatus(bookingService, "CONFIRM");
-                    case "5" -> manageBookingStatus(bookingService, "CANCEL");
+                    case "3" -> createBookingFlow(bookingService, commandHistory);
+                    case "4" -> manageBookingStatus(bookingService, housekeepingService, commandHistory, "CONFIRM");
+                    case "5" -> manageBookingStatus(bookingService, housekeepingService, commandHistory, "CANCEL");
                     case "0" -> back = true;
                     default -> System.out.println("Invalid option. Please choose a number from the menu.");
                 }
@@ -162,7 +192,8 @@ public class Main {
     private static void receptionistMenu(
             RoomRepository roomRepository,
             BookingService bookingService,
-            HousekeepingService housekeepingService
+            HousekeepingService housekeepingService,
+            CommandHistory commandHistory
     ) {
         boolean back = false;
         while (!back) {
@@ -173,6 +204,8 @@ public class Main {
             System.out.println("4. Check-Out Guest");
             System.out.println("5. View All Bookings");
             System.out.println("6. Housekeeping & Maintenance");
+            System.out.println("7. Undo Last Action");
+            System.out.println("8. Redo Last Action");
             System.out.println("0. Back");
             System.out.print("Enter your choice: ");
             String choice = scanner.nextLine().trim();
@@ -181,10 +214,12 @@ public class Main {
                 switch (choice) {
                     case "1" -> viewAllRooms(roomRepository);
                     case "2" -> checkAvailableRooms(bookingService);
-                    case "3" -> manageBookingStatus(bookingService, "CHECK_IN");
-                    case "4" -> manageBookingStatus(bookingService, "CHECK_OUT");
+                    case "3" -> manageBookingStatus(bookingService, housekeepingService, commandHistory, "CHECK_IN");
+                    case "4" -> manageBookingStatus(bookingService, housekeepingService, commandHistory, "CHECK_OUT");
                     case "5" -> viewAllBookings(bookingService);
                     case "6" -> housekeepingMenu(housekeepingService);
+                    case "7" -> handleUndo(commandHistory);
+                    case "8" -> handleRedo(commandHistory);
                     case "0" -> back = true;
                     default -> System.out.println("Invalid option. Please choose a number from the menu.");
                 }
@@ -219,10 +254,10 @@ public class Main {
                             path = DEFAULT_ROOMS_FILE;
                         }
                         List<Room> rooms = RoomCreator.loadRooms(path);
-                        for (Room r : rooms) {
-                            roomRepository.save(r);
-                        }
-                        System.out.println("Loaded " + rooms.size() + " rooms from " + path + ".");
+                        int added = saveNonDuplicateRooms(roomRepository, rooms);
+                        int skipped = rooms.size() - added;
+                        System.out.println("Loaded " + added + " new rooms from " + path
+                                + " (skipped " + skipped + " already existing rooms).");
                     }
                     case "2" -> viewAllRooms(roomRepository);
                     case "3" -> viewAllBookings(bookingService);
@@ -240,7 +275,8 @@ public class Main {
             RoomRepository roomRepository,
             BookingService bookingService,
             HousekeepingService housekeepingService,
-            PricingService pricingService
+            PricingService pricingService,
+            CommandHistory commandHistory
     ) {
         boolean back = false;
         while (!back) {
@@ -251,14 +287,16 @@ public class Main {
                 switch (choice) {
                     case "1" -> viewAllRooms(roomRepository);
                     case "2" -> checkAvailableRooms(bookingService);
-                    case "3" -> createBookingFlow(bookingService);
-                    case "4" -> manageBookingStatus(bookingService, "CONFIRM");
-                    case "5" -> manageBookingStatus(bookingService, "CHECK_IN");
-                    case "6" -> manageBookingStatus(bookingService, "CHECK_OUT");
-                    case "7" -> manageBookingStatus(bookingService, "CANCEL");
+                    case "3" -> createBookingFlow(bookingService, commandHistory);
+                    case "4" -> manageBookingStatus(bookingService, housekeepingService, commandHistory, "CONFIRM");
+                    case "5" -> manageBookingStatus(bookingService, housekeepingService, commandHistory, "CHECK_IN");
+                    case "6" -> manageBookingStatus(bookingService, housekeepingService, commandHistory, "CHECK_OUT");
+                    case "7" -> manageBookingStatus(bookingService, housekeepingService, commandHistory, "CANCEL");
                     case "8" -> viewAllBookings(bookingService);
                     case "9" -> housekeepingMenu(housekeepingService);
                     case "10" -> switchPricingPolicy(pricingService);
+                    case "11" -> handleUndo(commandHistory);
+                    case "12" -> handleRedo(commandHistory);
                     case "0" -> back = true;
                     default -> System.out.println("Invalid option. Please choose a number from the menu.");
                 }
@@ -268,33 +306,53 @@ public class Main {
         }
     }
 
-    private static void runAcceptanceScenarios(BookingService bookingService) {
+    private static void runAcceptanceScenarios(
+            BookingService bookingService,
+            HousekeepingService housekeepingService,
+            AuditLog auditLog
+    ) {
         System.out.println("\n==========================================");
         System.out.println("   Running Acceptance Scenarios");
         System.out.println("==========================================");
 
         int passed = 0;
-        int total = 2;
+        int total = 3;
 
+        LocalDate baseDate = LocalDate.now().plusDays(30L + (acceptanceRunCounter * 15L));
+        acceptanceRunCounter++;
+
+        // Scenario 1: Full booking lifecycle (with full-scenario finally cleanup)
+        Booking booking1 = null;
+        int roomNumber1 = -1;
         try {
+            DateRange range1 = new DateRange(baseDate, baseDate.plusDays(3));
+            roomNumber1 = findFirstAvailableRoomNumber(bookingService, range1);
+
             String demoId = "ACC-" + System.currentTimeMillis();
             Guest guest = new Guest("G-ACC", "Sama Thaher", new Email("sama@example.com"), MembershipLevel.GOLD);
-            DateRange range = new DateRange(LocalDate.of(2026, 12, 25), LocalDate.of(2026, 12, 28));
-            Booking booking = bookingService.createBooking(demoId, guest, 101, range, List.of(ExtraType.LATE_CHECKOUT));
-            bookingService.confirmBooking(booking.getId());
-            bookingService.checkIn(booking.getId());
-            bookingService.checkOut(booking.getId());
-            System.out.println("[PASS] Scenario 1: Full booking lifecycle (Create -> Confirm -> Check-In -> Check-Out)");
+            booking1 = bookingService.createBooking(demoId, guest, roomNumber1, range1, List.of(ExtraType.LATE_CHECKOUT));
+            bookingService.confirmBooking(booking1.getId());
+            bookingService.checkIn(booking1.getId());
+            bookingService.checkOut(booking1.getId());
+
+            System.out.println("[PASS] Scenario 1: Full booking lifecycle (Create -> Confirm -> Check-In -> Check-Out -> Clean)");
             passed++;
         } catch (Exception e) {
             System.out.println("[FAIL] Scenario 1: " + e.getMessage());
+        } finally {
+            cleanupScenarioRoom(bookingService, housekeepingService, booking1, roomNumber1);
         }
 
+        // Scenario 2: Reject cancelling a checked-out booking (with full-scenario finally cleanup)
+        Booking booking2 = null;
+        int roomNumber2 = -1;
         try {
+            DateRange range2 = new DateRange(baseDate.plusDays(4), baseDate.plusDays(6));
+            roomNumber2 = findFirstAvailableRoomNumber(bookingService, range2);
+
             String demoId2 = "ACC-CANCEL-" + System.currentTimeMillis();
             Guest guest2 = new Guest("G-ACC2", "Sama Thaher", new Email("sama@example.com"), MembershipLevel.SILVER);
-            DateRange range2 = new DateRange(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 22));
-            Booking booking2 = bookingService.createBooking(demoId2, guest2, 102, range2, List.of());
+            booking2 = bookingService.createBooking(demoId2, guest2, roomNumber2, range2, List.of());
             bookingService.confirmBooking(booking2.getId());
             bookingService.checkIn(booking2.getId());
             bookingService.checkOut(booking2.getId());
@@ -314,10 +372,91 @@ public class Main {
             }
         } catch (Exception e) {
             System.out.println("[FAIL] Scenario 2: " + e.getMessage());
+        } finally {
+            cleanupScenarioRoom(bookingService, housekeepingService, booking2, roomNumber2);
+        }
+
+        // Scenario 3: Command Pattern Undo/Redo with explicit AuditLog verification
+        try {
+            DateRange range3 = new DateRange(baseDate.plusDays(7), baseDate.plusDays(9));
+            int roomNumber3 = findFirstAvailableRoomNumber(bookingService, range3);
+
+            String demoId3 = "ACC-CMD-" + System.currentTimeMillis();
+            Guest guest3 = new Guest("G-ACC3", "Sama Thaher", new Email("sama@example.com"), MembershipLevel.REGULAR);
+            CommandHistory demoHistory = new CommandHistory(auditLog);
+
+            demoHistory.executeCommand(new CreateBookingCommand(
+                    bookingService, demoId3, guest3, roomNumber3, range3, List.of()
+            ));
+            demoHistory.undo();
+            BookingStatus afterUndo = bookingService.getBooking(demoId3)
+                    .orElseThrow(() -> new IllegalStateException("Booking not found after undo"))
+                    .getStatus();
+
+            demoHistory.redo();
+            BookingStatus afterRedo = bookingService.getBooking(demoId3)
+                    .orElseThrow(() -> new IllegalStateException("Booking not found after redo"))
+                    .getStatus();
+
+            List<String> entries = auditLog.getEntries();
+            boolean hasExecuteLog = entries.contains("EXECUTE: Create booking " + demoId3);
+            boolean hasUndoLog = entries.contains("UNDO: Create booking " + demoId3);
+            boolean hasRedoLog = entries.contains("REDO: Create booking " + demoId3);
+
+            if (afterUndo == BookingStatus.CANCELLED
+                    && afterRedo == BookingStatus.PENDING
+                    && hasExecuteLog
+                    && hasUndoLog
+                    && hasRedoLog) {
+                System.out.println("[PASS] Scenario 3: CommandHistory Execute -> Undo -> Redo & AuditLog entries verified");
+                System.out.println("--- Recent AuditLog Entries ---");
+                int start = Math.max(0, entries.size() - 5);
+                for (int i = start; i < entries.size(); i++) {
+                    System.out.println("  * " + entries.get(i));
+                }
+                passed++;
+            } else {
+                System.out.println("[FAIL] Scenario 3: Verification failed (afterUndo=" + afterUndo
+                        + ", afterRedo=" + afterRedo
+                        + ", logs=[exec=" + hasExecuteLog + ", undo=" + hasUndoLog + ", redo=" + hasRedoLog + "])");
+            }
+        } catch (Exception e) {
+            System.out.println("[FAIL] Scenario 3: " + e.getMessage());
         }
 
         System.out.println("------------------------------------------");
         System.out.println("Acceptance Summary: " + passed + "/" + total + " passed.");
+    }
+
+    private static void cleanupScenarioRoom(
+            BookingService bookingService,
+            HousekeepingService housekeepingService,
+            Booking booking,
+            int roomNumber
+    ) {
+        if (roomNumber == -1) {
+            return;
+        }
+        try {
+            if (booking != null && booking.getStatus() == BookingStatus.CHECKED_IN) {
+                bookingService.checkOut(booking.getId());
+            }
+        } catch (Exception ignored) {
+            // Best-effort checkout if scenario failed while checked in
+        }
+        try {
+            housekeepingService.cleanRoom(roomNumber);
+        } catch (Exception ignored) {
+            // Room may already be clean/available
+        }
+    }
+
+    private static int findFirstAvailableRoomNumber(BookingService bookingService, DateRange range) {
+        List<Room> available = bookingService.getAvailableRooms(range);
+        if (available.isEmpty()) {
+            throw new IllegalStateException("No available rooms for " + range);
+        }
+        return available.get(0).getRoomNumber();
     }
 
     private static void printMenu(String currentPolicy) {
@@ -335,6 +474,8 @@ public class Main {
         System.out.println("8.  View All Bookings");
         System.out.println("9.  Housekeeping & Maintenance");
         System.out.println("10. Switch Pricing Policy");
+        System.out.println("11. Undo Last Action");
+        System.out.println("12. Redo Last Action");
         System.out.println("0.  Back");
         System.out.print("Enter your choice: ");
     }
@@ -364,7 +505,7 @@ public class Main {
         }
     }
 
-    private static void createBookingFlow(BookingService bookingService) {
+    private static void createBookingFlow(BookingService bookingService, CommandHistory commandHistory) {
         System.out.print("Enter Booking ID (e.g. B-101): ");
         String bookingId = scanner.nextLine().trim();
 
@@ -386,12 +527,22 @@ public class Main {
         DateRange dateRange = readDateRange();
         List<ExtraType> extras = readExtras();
 
-        Booking booking = bookingService.createBooking(bookingId, guest, roomNumber, dateRange, extras);
+        commandHistory.executeCommand(new CreateBookingCommand(
+                bookingService, bookingId, guest, roomNumber, dateRange, extras
+        ));
+
+        Booking booking = bookingService.getBooking(bookingId)
+                .orElseThrow(() -> new IllegalStateException("Booking was not found after creation: " + bookingId));
         System.out.println("Booking Created Successfully!");
         System.out.println(booking + " | Total Price (incl. VAT): " + booking.getTotalPrice());
     }
 
-    private static void manageBookingStatus(BookingService bookingService, String action) {
+    private static void manageBookingStatus(
+            BookingService bookingService,
+            HousekeepingService housekeepingService,
+            CommandHistory commandHistory,
+            String action
+    ) {
         System.out.print("Enter Booking ID: ");
         String bookingId = scanner.nextLine().trim();
 
@@ -401,18 +552,38 @@ public class Main {
                 System.out.println("Booking " + bookingId + " confirmed.");
             }
             case "CHECK_IN" -> {
-                bookingService.checkIn(bookingId);
+                commandHistory.executeCommand(new CheckInCommand(bookingService, bookingId));
                 System.out.println("Guest checked in for booking " + bookingId + ".");
             }
             case "CHECK_OUT" -> {
-                bookingService.checkOut(bookingId);
+                commandHistory.executeCommand(new CheckOutCommand(bookingService, housekeepingService, bookingId));
                 System.out.println("Guest checked out for booking " + bookingId + ". Room is now DIRTY.");
             }
             case "CANCEL" -> {
-                bookingService.cancelBooking(bookingId);
+                System.out.print("Has a refund already been paid? (y/n): ");
+                boolean refundPaid = "y".equalsIgnoreCase(scanner.nextLine().trim());
+                commandHistory.executeCommand(new CancelBookingCommand(bookingService, bookingId, refundPaid));
                 System.out.println("Booking " + bookingId + " cancelled.");
             }
         }
+    }
+
+    private static void handleUndo(CommandHistory commandHistory) {
+        if (!commandHistory.canUndo()) {
+            System.out.println("Nothing to undo.");
+            return;
+        }
+        commandHistory.undo();
+        System.out.println("Last action undone successfully.");
+    }
+
+    private static void handleRedo(CommandHistory commandHistory) {
+        if (!commandHistory.canRedo()) {
+            System.out.println("Nothing to redo.");
+            return;
+        }
+        commandHistory.redo();
+        System.out.println("Last action redone successfully.");
     }
 
     private static void viewAllBookings(BookingService bookingService) {
