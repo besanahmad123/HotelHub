@@ -67,6 +67,17 @@ public class RefundService {
             );
         }
 
+        // Checked-in bookings can be cancelled, but are not eligible for refunds.
+        if (booking.getStatus() == BookingStatus.CHECKED_IN) {
+            bookingService.cancelBooking(bookingId);
+
+            return new PaymentResult(
+                    true,
+                    null,
+                    "Checked-in booking cancelled without refund"
+            );
+        }
+
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             return new PaymentResult(
                     false,
