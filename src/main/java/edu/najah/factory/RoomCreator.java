@@ -15,29 +15,33 @@ public abstract class RoomCreator {
 
     public List<Room> loadRooms(String filePath) throws FileNotFoundException {
         List<Room> rooms = new ArrayList<>();
-        Scanner scanner = new Scanner(new File(filePath));
 
-        while (scanner.hasNextLine()) {
-            String line = scanner.nextLine().trim();
+        try (Scanner scanner = new Scanner(new File(filePath))) {
+            while (scanner.hasNextLine()) {
+                String line = scanner.nextLine().trim();
 
-            if (line.isEmpty() || line.startsWith("#")) {
-                continue;
+                if (line.isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+
+                String[] parts = line.split(";");
+                if (parts.length != 2 && parts.length != 3) {
+                    throw new IllegalArgumentException("Invalid room format in line: " + line);
+                }
+
+                RoomType type = RoomType.valueOf(parts[0].trim());
+                int roomNumber = Integer.parseInt(parts[1].trim());
+
+                RoomStatus status = RoomStatus.AVAILABLE;
+                if (parts.length == 3) {
+                    status = RoomStatus.valueOf(parts[2].trim());
+                }
+
+                Room room = createRoom(type, roomNumber, status);
+                rooms.add(room);
             }
-
-            String[] parts = line.split(";");
-            RoomType type = RoomType.valueOf(parts[0].trim());
-            int roomNumber = Integer.parseInt(parts[1].trim());
-
-            RoomStatus status = RoomStatus.AVAILABLE;
-            if (parts.length == 3) {
-                status = RoomStatus.valueOf(parts[2].trim());
-            }
-
-            Room room = createRoom(type, roomNumber, status);
-            rooms.add(room);
         }
 
-        scanner.close();
         return rooms;
     }
 }
