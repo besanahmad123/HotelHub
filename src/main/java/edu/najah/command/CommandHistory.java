@@ -30,8 +30,9 @@ public class CommandHistory {
         if (undoStack.isEmpty()) {
             throw new IllegalStateException("Nothing to undo");
         }
-        BookingCommand command = undoStack.pop();
+        BookingCommand command = undoStack.peek();
         command.undo();
+        undoStack.pop();
         redoStack.push(command);
         if (auditLog != null) {
             auditLog.record("UNDO: " + command.getDescription());
@@ -42,8 +43,9 @@ public class CommandHistory {
         if (redoStack.isEmpty()) {
             throw new IllegalStateException("Nothing to redo");
         }
-        BookingCommand command = redoStack.pop();
+        BookingCommand command = redoStack.peek();
         command.execute();
+        redoStack.pop();
         undoStack.push(command);
         if (auditLog != null) {
             auditLog.record("REDO: " + command.getDescription());

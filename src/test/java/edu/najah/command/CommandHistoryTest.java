@@ -133,7 +133,6 @@ class CommandHistoryTest {
         history.undo();
         assertEquals(BookingStatus.PENDING, bookingService.getBooking("B4").orElseThrow().getStatus());
     }
-
     @Test
     void testCancelRefundedBookingCannotBeUndone() {
         bookingService.createBooking("B5", guest, 101, range, Collections.emptyList());
@@ -143,6 +142,7 @@ class CommandHistoryTest {
         history.executeCommand(cancelCmd);
 
         assertThrows(IllegalStateException.class, () -> history.undo());
+        assertTrue(history.canUndo());
         assertEquals(BookingStatus.CANCELLED, bookingService.getBooking("B5").orElseThrow().getStatus());
     }
 
