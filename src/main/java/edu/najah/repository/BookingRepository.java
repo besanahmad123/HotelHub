@@ -1,16 +1,12 @@
 package edu.najah.repository;
 
-import java.util.List;
-
 import edu.najah.model.Booking;
+import java.util.List;
+import java.util.Optional;
 
 public interface BookingRepository {
-
-    Booking findById(String bookingId);
-
-    List<Booking> findAll();
-
     void save(Booking booking);
-
-    void update(Booking booking);
+    Optional<Booking> findById(String id);
+    List<Booking> findAll();
+    List<Booking> findByRoomNumber(int roomNumber);
 }

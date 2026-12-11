@@ -1,19 +1,13 @@
 package edu.najah.repository;
 
-import java.util.List;
-
-import edu.najah.model.DateRange;
 import edu.najah.model.Room;
+import edu.najah.model.RoomStatus;
+import java.util.List;
+import java.util.Optional;
 
 public interface RoomRepository {
-
-    Room findByNumber(String roomNumber);
-
-    List<Room> findAvailable(DateRange dateRange);
-
-    List<Room> findAll();
-
     void save(Room room);
-
-    void update(Room room);
+    Optional<Room> findByRoomNumber(int roomNumber);
+    List<Room> findAll();
+    List<Room> findByStatus(RoomStatus status);
 }

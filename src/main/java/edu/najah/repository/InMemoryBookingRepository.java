@@ -1,25 +1,15 @@
 package edu.najah.repository;
 
+import edu.najah.model.Booking;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import edu.najah.model.Booking;
+import java.util.Optional;
 
 public class InMemoryBookingRepository implements BookingRepository {
-
-    private final Map<String, Booking> bookings = new HashMap<>();
-
-    @Override
-    public Booking findById(String bookingId) {
-        return bookings.get(bookingId);
-    }
-
-    @Override
-    public List<Booking> findAll() {
-        return new ArrayList<>(bookings.values());
-    }
+    private final Map<String, Booking> bookings = new LinkedHashMap<>();
 
     @Override
     public void save(Booking booking) {
@@ -27,7 +17,23 @@ public class InMemoryBookingRepository implements BookingRepository {
     }
 
     @Override
-    public void update(Booking booking) {
-        bookings.put(booking.getId(), booking);
+    public Optional<Booking> findById(String id) {
+        return Optional.ofNullable(bookings.get(id));
+    }
+
+    @Override
+    public List<Booking> findAll() {
+        return Collections.unmodifiableList(new ArrayList<>(bookings.values()));
+    }
+
+    @Override
+    public List<Booking> findByRoomNumber(int roomNumber) {
+        List<Booking> result = new ArrayList<>();
+        for (Booking booking : bookings.values()) {
+            if (booking.getRoom().getRoomNumber() == roomNumber) {
+                result.add(booking);
+            }
+        }
+        return Collections.unmodifiableList(result);
     }
 }
