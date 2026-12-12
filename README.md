@@ -1,47 +1,199 @@
-# HotelHub — Hotel Management System
+# HotelHub – Hotel Management System
 
-HotelHub is a console-based hotel management system built with **Java 17**, **Maven**, and **JUnit 5**. It manages room inventory, reservations, dynamic pricing, payments, refunds, housekeeping, and guest notifications across three distinct user roles: **Receptionist**, **Housekeeping**, and **Manager**.
+## Project Overview
 
-This project is a complete architectural refactoring of a tightly coupled legacy monolith into a clean, modular, and extensible codebase following **OOP** and **SOLID** principles[cite: 265, 269].
+HotelHub is a console-based hotel management system developed using Java 17, Maven, and JUnit 5.
+
+The system manages:
+
+- Room inventory
+- Guest bookings
+- Dynamic pricing
+- Payments and refunds
+- Housekeeping operations
+- Notifications and auditing
+
+The project is a complete architectural refactoring of a legacy monolithic codebase into a modular system applying SOLID principles and modern design patterns.
 
 ---
 
-## Key Features & User Roles
+## Technologies
 
-* **Receptionist:** Create and cancel bookings, handle guest check-in and check-out, apply room extras, process payments/refunds, and undo/redo recent state-changing actions[cite: 265, 270, 272].
-* **Housekeeping:** View room cleaning statuses and update rooms once cleaned[cite: 265, 266].
-* **Manager:** View system audit logs, revenue summaries, and run built-in acceptance test scenarios[cite: 265, 268, 272].
+- Java 17
+- Maven
+- JUnit 5
+- Git & GitHub
 
 ---
 
-## Architecture & Design Patterns
+## Design Patterns Implemented
 
-The codebase is organized under the `edu.najah` package into dedicated layers (`model`, `repository`, `pricing`, `payment`, `notification`, `service`, `command`, `audit`, `infrastructure`, and `app`)[cite: 268].
+### 1. Factory Method
+Used for room creation.
 
-To eliminate rigid conditional logic (`if/else`, `switch`, `instanceof`) and tight coupling, the following design patterns were implemented:
+Classes:
+- RoomCreator
+- SingleRoomCreator
+- DoubleRoomCreator
+- SuiteRoomCreator
 
-1. **Factory Method (`RoomCreator`):** Instantiates different room types (`Single`, `Double`, `Suite`) loaded from `rooms.txt` without exposing creation logic[cite: 270].
-2. **Builder (`BookingBuilder`):** Safely constructs and validates complex `Booking` objects with optional extras and membership details[cite: 270].
-3. **Strategy (`PricingPolicy` & `RefundStrategy`):** Encapsulates interchangeable seasonal pricing rules (Standard, Ramadan Offer) and tiered refund policies (Full, Partial, No Refund)[cite: 270].
-4. **Decorator (`PriceCalculatorDecorator`):** Dynamically stacks optional booking extras (Extra Bed, Airport Pickup, Late Checkout, Breakfast, Butler) onto the base room rate[cite: 270, 271].
-5. **Adapter (`PaymentGateway`):** Wraps incompatible third-party payment SDKs (`PayFastClient` and `GlobalPayGateway`) behind a unified internal interface[cite: 271].
-6. **State (`BookingState`):** Manages valid booking lifecycle transitions (`Pending`, `Confirmed`, `CheckedIn`, `CheckedOut`, `Cancelled`, `NoShow`)[cite: 271].
-7. **Observer (`BookingSubject` & `BookingObserver`):** Decouples core booking logic from side effects by publishing events to Email, SMS, and Audit Log listeners[cite: 271].
-8. **Command (`CommandHistory`):** Encapsulates state-changing operations (`CreateBooking`, `CheckIn`, `Checkout`, `CancelBooking`) with full multi-level **Undo/Redo** support.
+### 2. Builder
+Used for constructing Booking objects safely.
+
+Classes:
+- BookingBuilder
+
+### 3. Strategy
+Used for pricing and refund policies.
+
+Classes:
+- PricingPolicy
+- StandardPricingPolicy
+- RamadanOfferPolicy
+- RefundStrategy
+- FullRefundStrategy
+- PartialRefundStrategy
+- NoRefundStrategy
+
+### 4. Decorator
+Used for optional booking extras.
+
+Classes:
+- PriceCalculatorDecorator
+- ExtraBedDecorator
+- AirportPickupDecorator
+- LateCheckoutDecorator
+
+### 5. Adapter
+Used to integrate external payment providers.
+
+Classes:
+- PayFastAdapter
+- GlobalPayAdapter
+- PaymentGateway
+
+### 6. State
+Used to manage booking lifecycle transitions.
+
+Classes:
+- BookingState
+- PendingState
+- ConfirmedState
+- CheckedInState
+- CheckedOutState
+- CancelledState
+- NoShowState
+
+### 7. Observer
+Used for notifications and audit logging.
+
+Classes:
+- BookingSubject
+- BookingObserver
+- EmailNotification
+- SMSNotification
+- AuditLogObserver
+
+### 8. Command
+Used to support Undo/Redo functionality.
+
+Classes:
+- BookingCommand
+- CreateBookingCommand
+- CheckInCommand
+- CheckOutCommand
+- CancelBookingCommand
+- CommandHistory
+
+---
+
+## SOLID Principles
+
+The redesigned system applies:
+
+- Single Responsibility Principle (SRP)
+- Open/Closed Principle (OCP)
+- Liskov Substitution Principle (LSP)
+- Interface Segregation Principle (ISP)
+- Dependency Inversion Principle (DIP)
+
+---
+
+## Testing
+
+The system was validated using automated JUnit 5 tests.
+
+### Test Results
+
+- Tests Run: 56
+- Failures: 0
+- Errors: 0
+- Skipped: 0
+- Build Status: BUILD SUCCESS
+
+Run all tests:
+
+```bash
+mvn test
+```
 
 ---
 
 ## Project Structure
 
 ```text
-HotelHub/
-├── docs/
-│   ├── part-a-diagnosis.md       # Detailed SOLID diagnosis of the 20 legacy issues
-│   └── class-diagram.png         # UML class diagram (v1.0)
-├── src/
-│   ├── main/
-│   │   ├── java/edu/najah/...    # Core application packages
-│   │   └── resources/rooms.txt   # Initial room inventory data
-│   └── test/
-│       └── java/edu/najah/...    # JUnit 5 test suites
-└── pom.xml                       # Maven build configuration
+HotelHub
+│
+├── docs
+├── legacy-hotel
+├── src
+│   ├── main
+│   │   └── java
+│   │       └── edu.najah
+│   │           ├── app
+│   │           ├── audit
+│   │           ├── builder
+│   │           ├── command
+│   │           ├── factory
+│   │           ├── model
+│   │           ├── notification
+│   │           ├── payment
+│   │           ├── pricing
+│   │           ├── repository
+│   │           ├── service
+│   │           └── state
+│   │
+│   └── test
+│
+├── rooms.txt
+└── pom.xml
+```
+
+---
+
+## Team Members
+
+- Besan Ahmad
+- Sama Thahir
+- Ranad Nasser
+
+---
+
+## Build Verification
+
+Latest verification:
+
+```text
+Tests run: 56
+Failures: 0
+Errors: 0
+Skipped: 0
+
+BUILD SUCCESS
+```
+
+---
+
+## Academic Note
+
+This project was developed for the Advanced Software Engineering course and demonstrates software architecture, refactoring, SOLID principles, design patterns, testing, and collaborative development using GitHub.
